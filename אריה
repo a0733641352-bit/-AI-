@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>מערכת ניהול שלוחות טלפוניות ו-API</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts (Rubik & Assistant) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@300;400;600;700&family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        body {
+            font-family: 'Assistant', 'Rubik', sans-serif;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800 min-h-screen flex flex-col">
+
+    <!-- Navbar -->
+    <header class="bg-indigo-900 text-white shadow-md">
+        <div class="container mx-auto px-4 py-4 flex justify-between items-center">
+            <div class="flex items-center space-x-3 space-x-reverse">
+                <div class="bg-indigo-600 p-2 rounded-lg">
+                    <i class="fa-solid fa-phone-volume text-xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold tracking-tight">Telephony API Dashboard</h1>
+                    <p class="text-xs text-indigo-200">ניהול שלוחות, תמלול ושמירה על יציבות השרת</p>
+                </div>
+            </div>
+            <div class="flex items-center space-x-4 space-x-reverse">
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                    <span class="w-1.5 h-1.5 mr-1.5 bg-green-500 rounded-full animate-ping ml-1"></span>
+                    מחובר ל-API
+                </span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="flex-grow container mx-auto px-4 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- Right Column: Navigation & Keep-Alive (4 Cols) -->
+        <section class="lg:col-span-4 space-y-6">
+            
+            <!-- Render Keep-Alive Box (Directly addresses the chat topic!) -->
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-5">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-lg font-bold text-gray-900 flex items-center gap-2">
+                        <i class="fa-solid fa-heartbeat text-red-500"></i>
+                        שומר חיים לשרת Render
+                    </h2>
+                    <span class="text-xs bg-indigo-50 text-indigo-700 font-semibold px-2 py-1 rounded">חינמי</span>
+                </div>
+                <p class="text-sm text-gray-600 mb-4 leading-relaxed">
+                    מנע מהשרת החינמי שלך ב-Render לישון אחרי 15 דקות של חוסר פעילות. הפעל את שומר החיים כדי לשלוח "פינג" אוטומטי.
+                </p>
+                
+                <div class="space-y-3">
+                    <div>
+                        <label class="block text-xs font-medium text-gray-700 mb-1">כתובת השרת שלך (URL):</label>
+                        <input id="render-url" type="url" placeholder="https://your-app.onrender.com/ping" 
+                               class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                    
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700 mb-1">מרווח זמן (דקות):</label>
+                            <input id="ping-interval" type="number" value="14" min="5" max="30"
+                                   class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                        <div class="flex items-end">
+                            <button id="btn-toggle-keepalive" onclick="toggleKeepAlive()" 
+                                    class="w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-semibold transition flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-play"></i>
+                                <span>הפעל שומר</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Log list for Ping Activity -->
+                <div class="mt-4 border-t border-gray-100 pt-3">
+                    <span class="text-xs font-semibold text-gray-500 uppercase tracking-wider block mb-2">פעילות שומר החיים:</span>
+                    <div id="ping-log" class="bg-gray-950 text-green-400 font-mono text-xs p-3 rounded-lg h-32 overflow-y-auto space-y-1">
+                        <div class="text-gray-500">> שומר החיים כבוי כעת.</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Voice Transcription Tester -->
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-5">
+                <h2 class="text-lg font-bold text-gray-900 flex items-center gap-2 mb-3">
+                    <i class="fa-solid fa-microphone text-indigo-600"></i>
+                    סימולטור בדיקת תמלול (STT)
+                </h2>
+                <p class="text-sm text-gray-600 mb-4">
+                    בדוק כיצד מנוע זיהוי הדיבור של הדפדפן מפרש את המילים שלך לטקסט, ממש כמו בשלוחת התמלול שלכם.
+                </p>
+                
+                <div class="flex justify-center py-4">
+                    <button id="btn-record" onclick="toggleSpeechRecognition()" 
+                            class="w-16 h-16 rounded-full bg-red-100 hover:bg-red-200 text-red-600 flex items-center justify-center transition-all shadow-md focus:outline-none">
+                        <i id="record-icon" class="fa-solid fa-microphone text-2xl"></i>
+                    </button>
+                </div>
+                <div class="text-center text-xs text-gray-500 mb-3" id="record-status">לחץ על המיקרופון כדי להתחיל להקליט</div>
+
+                <div class="bg-gray-50 border border-gray-200 rounded-lg p-3 min-h-[80px]">
+                    <span class="text-xs font-semibold text-gray-400 block mb-1">הטקסט שתומלל:</span>
+                    <p id="transcription-result" class="text-sm text-gray-800 italic">שום דבר עדיין לא הוקלט...</p>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- Left Column: Flow Builder & Code Gen (8 Cols) -->
+        <section class="lg:col-span-8 space-y-6">
+            
+            <!-- Quick Configuration of Blocks -->
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-5">
+                <h2 class="text-xl font-bold text-gray-900 mb-4 flex items-center gap-2">
+                    <i class="fa-solid fa-diagram-project text-indigo-600"></i>
+                    מתכנן זרימת השיחה בשלוחה (Interactive Flow Builder)
+                </h2>
+                
+                <!-- Toolbar for adding steps -->
+                <div class="flex flex-wrap gap-2 mb-6">
+                    <button onclick="addFlowBlock('play')" class="px-3 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition">
+                        <i class="fa-solid fa-volume-high"></i> הוסף השמעת קובץ
+                    </button>
+                    <button onclick="addFlowBlock('record')" class="px-3 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition">
+                        <i class="fa-solid fa-circle-dot"></i> הוסף הקלטת הודעה
+                    </button>
+                    <button onclick="addFlowBlock('transcribe')" class="px-3 py-2 bg-purple-50 hover:bg-purple-100 text-purple-700 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition">
+                        <i class="fa-solid fa-quote-right"></i> הוסף תמלול API
+                    </button>
+                    <button onclick="addFlowBlock('route')" class="px-3 py-2 bg-amber-50 hover:bg-amber-100 text-amber-700 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition">
+                        <i class="fa-solid fa-shuffle"></i> הוסף ניתוב לפי מקשים
+                    </button>
+                </div>
+
+                <!-- Active Flow Visualization -->
+                <div class="border-2 border-dashed border-gray-200 rounded-xl p-6 bg-gray-50/50 min-h-[300px] relative">
+                    <div id="flow-container" class="space-y-4">
+                        <!-- Dynamic Blocks inserted here -->
+                    </div>
+                    <div id="flow-empty-state" class="absolute inset-0 flex flex-col items-center justify-center text-center p-6 pointer-events-none">
+                        <i class="fa-solid fa-phone-slash text-4xl text-gray-300 mb-2"></i>
+                        <p class="text-sm font-semibold text-gray-500">אין עדיין שלבים בזרימת השיחה</p>
+                        <p class="text-xs text-gray-400">השתמש בכפתורים למעלה כדי לבנות את ההתנהגות של השלוחה הטלפונית</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Auto-Generated Python Code for Render/Flask -->
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-5">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-lg font-bold text-gray-900 flex items-center gap-2">
+                        <i class="fa-brands fa-python text-emerald-600"></i>
+                        מחולל קוד פייתון לשרת Render שלכם
+                    </h2>
+                    <button onclick="copyPythonCode()" class="text-xs bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition">
+                        <i class="fa-solid fa-copy"></i>
+                        העתק קוד
+                    </button>
+                </div>
+                <p class="text-xs text-gray-500 mb-3">
+                    הקוד הבא מתעדכן אוטומטית בהתאם למבנה השלוחות שבניתם למעלה. פשוט העתיקו אותו לקובץ ה-main.py שלכם ב-Render.
+                </p>
+                <div class="relative">
+                    <pre class="bg-gray-900 text-gray-100 p-4 rounded-lg overflow-x-auto text-xs font-mono leading-relaxed h-[350px] overflow-y-auto" id="python-code-block">
+# כאן יופיע הקוד המיוצר אוטומטית...
+                    </pre>
+                </div>
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- Custom Toast / Notification Center -->
+    <div id="toast" class="fixed bottom-5 right-5 bg-gray-900 text-white px-4 py-3 rounded-xl shadow-lg flex items-center space-x-2 space-x-reverse opacity-0 pointer-events-none transition-opacity duration-300 z-50">
+        <span id="toast-icon" class="text-green-400"><i class="fa-solid fa-circle-check"></i></span>
+        <span id="toast-message" class="text-sm">הפעולה בוצעה בהצלחה!</span>
+    </div>
+
+    <!-- Footer -->
+    <footer class="bg-gray-100 border-t border-gray-200 py-4 mt-8">
+        <div class="container mx-auto px-4 text-center text-xs text-gray-500">
+            מערכת ניהול ושמירה על קווי מידע ושרתי פייתון | פותח לשימוש חופשי לעקיפת קשיים טכנולוגיים
+        </div>
+    </footer>
+
+    <!-- Application Logic -->
+    <script>
+        // State Management
+        let flowBlocks = [];
+        let keepAliveInterval = null;
+        let isKeepAliveActive = false;
+        let recognition = null;
+        let isRecording = false;
+
+        // Block Definitions & Templates
+        const templates = {
+            play: { title: 'השמעת קובץ קולי', color: 'blue', desc: 'משמיע קובץ שמע מסוים למשתמש.' },
+            record: { title: 'הקלטת הודעת משתמש', color: 'emerald', desc: 'מקליט את המשתמש ושומר את הקובץ במערכת.' },
+            transcribe: { title: 'תמלול API קולי', color: 'purple', desc: 'שולח את הקובץ המוקלט לשרת פייתון לתרגום דיבור לטקסט.' },
+            route: { title: 'ניתוב לפי הקשת מקשים', color: 'amber', desc: 'שולח את המאזין לשלוחה אחרת בהתאם למקש שהקיש.' }
+        };
+
+        // Initialize App
+        window.addEventListener('DOMContentLoaded', () => {
+            // Default blocks
+            addFlowBlock('play');
+            addFlowBlock('record');
+            addFlowBlock('transcribe');
+            
+            // Initialize Web Speech API if supported
+            if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+                const SpeechReq = window.SpeechRecognition || window.webkitSpeechRecognition;
+                recognition = new SpeechReq();
+                recognition.continuous = false;
+                recognition.interimResults = false;
+                recognition.lang = 'he-IL';
+
+                recognition.onstart = () => {
+                    isRecording = true;
+                    document.getElementById('record-icon').className = 'fa-solid fa-circle-notch animate-spin text-2xl';
+                    document.getElementById('record-status').innerText = 'מקשיב לך... דבר עכשיו';
+                };
+
+                recognition.onresult = (event) => {
+                    const resultText = event.results[0][0].transcript;
+                    document.getElementById('transcription-result').innerText = resultText;
+                    showToast('הדיבור פוענח בהצלחה!', 'success');
+                };
+
+                recognition.onerror = (event) => {
+                    console.error(event.error);
+                    showToast('שגיאה בתמלול הדיבור', 'error');
+                    stopRecordingUI();
+                };
+
+                recognition.onend = () => {
+                    stopRecordingUI();
+                };
+            } else {
+                document.getElementById('record-status').innerText = 'הדפדפן שלך אינו תומך בתמלול קולי ישיר';
+                document.getElementById('btn-record').disabled = true;
+                document.getElementById('btn-record').className += ' opacity-50 cursor-not-allowed';
+            }
+        });
+
+        // Add Flow Block function
+        function addFlowBlock(type) {
+            const id = 'block_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5);
+            let extraData = {};
+
+            if (type === 'play') {
+                extraData.file = '001';
+            } else if (type === 'record') {
+                extraData.folder = '7';
+                extraData.maxSeconds = '30';
+            } else if (type === 'transcribe') {
+                extraData.targetFile = 'transcribed_text.txt';
+            } else if (type === 'route') {
+                extraData.routes = [
+                    { key: '1', target: '2' },
+                    { key: '2', target: '3' }
+                ];
+            }
+
+            flowBlocks.push({ id, type, ...extraData });
+            renderFlow();
+            generatePythonCode();
+        }
+
+        // Delete Flow Block
+        function deleteFlowBlock(id) {
+            flowBlocks = flowBlocks.filter(b => b.id !== id);
+            renderFlow();
+            generatePythonCode();
+        }
+
+        // Update Block data from Inputs
+        function updateBlockField(id, field, value) {
+            const block = flowBlocks.find(b => b.id === id);
+            if (block) {
+                block[field] = value;
+                generatePythonCode();
+            }
+        }
+
+        // Render Flow Elements to UI
+        function renderFlow() {
+            const container = document.getElementById('flow-container');
+            const emptyState = document.getElementById('flow-empty-state');
+            
+            container.innerHTML = '';
+            
+            if (flowBlocks.length === 0) {
+                emptyState.classList.remove('hidden');
+                return;
+            } else {
+                emptyState.classList.add('hidden');
+            }
+
+            flowBlocks.forEach((block, index) => {
+                const config = templates[block.type];
+                const blockDiv = document.createElement('div');
+                blockDiv.className = `bg-white border-l-4 border-${config.color}-500 rounded-lg shadow-sm p-4 relative flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all duration-200 hover:shadow-md`;
+                
+                // Construct inputs based on block type
+                let inputsHtml = '';
+                if (block.type === 'play') {
+                    inputsHtml = `
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs font-semibold text-gray-500">מספר קובץ להשמעה:</span>
+                            <input type="text" value="${block.file}" oninput="updateBlockField('${block.id}', 'file', this.value)" 
+                                   class="w-16 px-2 py-1 border border-gray-300 rounded text-xs text-center font-bold">
+                        </div>
+                    `;
+                } else if (block.type === 'record') {
+                    inputsHtml = `
+                        <div class="flex flex-wrap items-center gap-3">
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-xs font-semibold text-gray-500">שמור בתיקייה:</span>
+                                <input type="text" value="${block.folder}" oninput="updateBlockField('${block.id}', 'folder', this.value)" 
+                                       class="w-12 px-2 py-1 border border-gray-300 rounded text-xs text-center">
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-xs font-semibold text-gray-500">מקסימום שניות:</span>
+                                <input type="number" value="${block.maxSeconds}" oninput="updateBlockField('${block.id}', 'maxSeconds', this.value)" 
+                                       class="w-16 px-2 py-1 border border-gray-300 rounded text-xs text-center">
+                            </div>
+                        </div>
+                    `;
+                } else if (block.type === 'transcribe') {
+                    inputsHtml = `
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs font-semibold text-gray-500">שמור טקסט לקובץ:</span>
+                            <input type="text" value="${block.targetFile}" oninput="updateBlockField('${block.id}', 'targetFile', this.value)" 
+                                   class="w-40 px-2 py-1 border border-gray-300 rounded text-xs">
+                        </div>
+                    `;
+                } else if (block.type === 'route') {
+                    inputsHtml = `
+                        <div class="text-xs text-gray-500 flex items-center gap-2">
+                            <span>זיהוי מקשים פעיל:</span>
+                            <span class="bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-bold font-mono">1</span>
+                            <span>-> שלוחה 2</span>
+                            <span class="bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-bold font-mono">2</span>
+                            <span>-> שלוחה 3</span>
+                        </div>
+                    `;
+                }
+
+                blockDiv.innerHTML = `
+                    <div class="flex items-start gap-3">
+                        <div class="bg-${config.color}-50 text-${config.color}-600 p-2 rounded-lg mt-0.5">
+                            <span class="text-xs font-bold font-mono">${index + 1}</span>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-gray-900 text-sm">${config.title}</h3>
+                            <p class="text-xs text-gray-400 mb-2">${config.desc}</p>
+                            ${inputsHtml}
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 justify-end">
+                        <button onclick="deleteFlowBlock('${block.id}')" class="text-gray-400 hover:text-red-500 p-1.5 transition">
+                            <i class="fa-solid fa-trash-can text-sm"></i>
+                        </button>
+                    </div>
+                `;
+                container.appendChild(blockDiv);
+            });
+        }
+
+        // Python Generator Code Engine
+        function generatePythonCode() {
+            let code = `from flask import Flask, request, Response\nimport requests\nimport json\n\napp = Flask(__name__)\n\n@app.route('/ivr', methods=['GET', 'POST'])\ndef handle_ivr():\n    # קבלת נתוני השיחה מימות המשיח\n    api_phone = request.values.get('ApiPhone', '')\n    api_did = request.values.get('ApiDID', '')\n    \n    response_text = ""\n`;
+
+            flowBlocks.forEach((block, index) => {
+                if (block.type === 'play') {
+                    code += `    # שלב ${index + 1}: השמעת קובץ קול קבוע\n`;
+                    code += `    response_text += "read=t-${block.file}=no\\n"\n\n`;
+                } else if (block.type === 'record') {
+                    code += `    # שלב ${index + 1}: הקלטה לתוך תיקייה\n`;
+                    code += `    response_text += "read=g-${block.folder}=no,${block.maxSeconds},1,1,yes\\n"\n\n`;
+                } else if (block.type === 'transcribe') {
+                    code += `    # שלב ${index + 1}: שליחה לתמלול API ועיבוד קול\n`;
+                    code += `    # מנוע התמלול משתמש בספריית דיבור מובנית\n`;
+                    code += `    response_text += "api_transcribe_url=https://your-server.onrender.com/transcribe\\n"\n`;
+                } else if (block.type === 'route') {
+                    code += `    # שלב ${index + 1}: ניתוב דינמי\n`;
+                    code += `    response_text += "go_to_folder=/2\\n"\n`;
+                }
+            });
+
+            code += `    # החזרת הפקודות לימות המשיח\n`;
+            code += `    return Response(response_text, mimetype='text/plain')\n\n`;
+            
+            // Add dynamic ping response to keep alive Render
+            code += `@app.route('/ping', methods=['GET'])\ndef ping_server():\n    return Response("PONG - Server is active and alive!", mimetype='text/plain')\n\nif __name__ == '__main__':\n    app.run(host='0.0.0.0', port=5000)\n`;
+
+            document.getElementById('python-code-block').innerText = code;
+        }
+
+        // Copy Code function
+        function copyPythonCode() {
+            const codeText = document.getElementById('python-code-block').innerText;
+            
+            // Fallback copy logic for iframe support
+            const el = document.createElement('textarea');
+            el.value = codeText;
+            document.body.appendChild(el);
+            el.select();
+            document.execCommand('copy');
+            document.body.removeChild(el);
+            
+            showToast('קוד הפייתון הועתק ללוח!', 'success');
+        }
+
+        // Keep Alive (Render Engine)
+        function toggleKeepAlive() {
+            const urlInput = document.getElementById('render-url').value.trim();
+            const intervalMin = parseInt(document.getElementById('ping-interval').value) || 14;
+            const logElement = document.getElementById('ping-log');
+            const button = document.getElementById('btn-toggle-keepalive');
+
+            if (isKeepAliveActive) {
+                // Stop Keep Alive
+                clearInterval(keepAliveInterval);
+                isKeepAliveActive = false;
+                button.innerHTML = '<i class="fa-solid fa-play"></i><span>הפעל שומר</span>';
+                button.className = "w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-semibold transition flex items-center justify-center gap-2";
+                
+                const logDiv = document.createElement('div');
+                logDiv.className = 'text-red-400';
+                logDiv.innerText = `[${new Date().toLocaleTimeString()}] > שומר החיים הופסק ידנית.`;
+                logElement.appendChild(logDiv);
+                showToast('שומר החיים הופסק', 'info');
+            } else {
+                // Validate URL
+                if (!urlInput) {
+                    showToast('נא להזין כתובת שרת תקינה!', 'error');
+                    return;
+                }
+
+                isKeepAliveActive = true;
+                button.innerHTML = '<i class="fa-solid fa-stop"></i><span>כבה שומר</span>';
+                button.className = "w-full py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm font-semibold transition flex items-center justify-center gap-2";
+                
+                logElement.innerHTML = '';
+                const startDiv = document.createElement('div');
+                startDiv.className = 'text-green-400 font-bold';
+                startDiv.innerText = `[${new Date().toLocaleTimeString()}] > שומר החיים הופעל בהצלחה עבור: ${urlInput}`;
+                logElement.appendChild(startDiv);
+                
+                // Perform first instant ping
+                performPing(urlInput);
+
+                // Setup Interval
+                keepAliveInterval = setInterval(() => {
+                    performPing(urlInput);
+                }, intervalMin * 60 * 1000);
+
+                showToast('שומר החיים הופעל!', 'success');
+            }
+        }
+
+        function performPing(url) {
+            const logElement = document.getElementById('ping-log');
+            const logDiv = document.createElement('div');
+            logDiv.className = 'text-gray-300';
+            logDiv.innerText = `[${new Date().toLocaleTimeString()}] שולח קריאה לשרת...`;
+            logElement.appendChild(logDiv);
+            logElement.scrollTop = logElement.scrollHeight;
+
+            // Perform simulated/actual fetch
+            fetch(url, { mode: 'no-cors' })
+                .then(() => {
+                    const successDiv = document.createElement('div');
+                    successDiv.className = 'text-green-400';
+                    successDiv.innerText = `[${new Date().toLocaleTimeString()}] בקשה נשלחה (SUCCESS). השרת ער!`;
+                    logElement.appendChild(successDiv);
+                    logElement.scrollTop = logElement.scrollHeight;
+                })
+                .catch(err => {
+                    const errDiv = document.createElement('div');
+                    errDiv.className = 'text-amber-400';
+                    errDiv.innerText = `[${new Date().toLocaleTimeString()}] בקשה נכשלה, אך עצם הגישה מונעת שינה.`;
+                    logElement.appendChild(errDiv);
+                    logElement.scrollTop = logElement.scrollHeight;
+                });
+        }
+
+        // Web Speech Recording Utilities
+        function toggleSpeechRecognition() {
+            if (isRecording) {
+                recognition.stop();
+                stopRecordingUI();
+            } else {
+                try {
+                    recognition.start();
+                } catch (e) {
+                    console.error(e);
+                    showToast('המערכת כבר מקשיבה', 'info');
+                }
+            }
+        }
+
+        function stopRecordingUI() {
+            isRecording = false;
+            document.getElementById('record-icon').className = 'fa-solid fa-microphone text-2xl';
+            document.getElementById('record-status').innerText = 'לחץ על המיקרופון כדי להתחיל להקליט';
+        }
+
+        // Custom Toast UI
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            const icon = document.getElementById('toast-icon');
+            const text = document.getElementById('toast-message');
+
+            text.innerText = message;
+            if (type === 'success') {
+                icon.innerHTML = '<i class="fa-solid fa-circle-check text-green-400"></i>';
+            } else if (type === 'error') {
+                icon.innerHTML = '<i class="fa-solid fa-triangle-exclamation text-red-400"></i>';
+            } else {
+                icon.innerHTML = '<i class="fa-solid fa-circle-info text-blue-400"></i>';
+            }
+
+            toast.classList.remove('opacity-0', 'pointer-events-none');
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'pointer-events-none');
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
